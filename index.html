@@ -1,0 +1,1523 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>채무 상환 계획서 — 조정연</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+<style>
+  :root {
+    --bg: #F5F0E8;
+    --bg2: #EDE7DA;
+    --surface: #FDFAF5;
+    --surface2: #F7F2EA;
+    --border: #DDD5C4;
+    --border-light: #E8E1D4;
+    --text: #2A2118;
+    --text-mid: #5C4F3D;
+    --text-muted: #A0907A;
+    --accent: #8B5E3C;
+    --accent-light: #C49A72;
+    --accent-bg: #F2E8DC;
+    --green: #4A6741;
+    --green-bg: #EAF0E8;
+    --green-border: #C2D4BE;
+    --red: #8B3A2A;
+    --red-bg: #F5EAE7;
+    --gold: #9A7B3A;
+    --gold-bg: #F5EDD8;
+    --gold-border: #DDC98A;
+    /* 이번달 강조 */
+    --thismonth: #5C3D8F;
+    --thismonth-bg: #F0EBFA;
+    --thismonth-border: #C9B8E8;
+    /* 다음 상환 예정 강조 */
+    --nextnow: #1E5F74;
+    --nextnow-bg: #E8F4F8;
+    --nextnow-border: #A8D4E0;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Pretendard', 'Apple SD Gothic Neo', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ── PC 레이아웃 래퍼 ── */
+  .app-shell {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  /* ── 헤더 ── */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 24px 28px 16px;
+    position: sticky; top: 0; z-index: 200;
+  }
+  .header-inner { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+  .header-left {}
+  .header-label { font-size: 10px; color: var(--text-muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 4px; }
+  .header-title { font-family: 'Nanum Myeongjo', serif; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; }
+  .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .header-signatories { font-size: 11px; color: var(--text-muted); margin-top: 5px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .header-signatories strong { color: var(--text-mid); font-weight: 600; }
+  .sig-divider { color: var(--border); }
+  .last-modified { font-size: 11px; color: var(--text-muted); }
+
+  .edit-toggle-btn {
+    font-size: 12px; font-weight: 600; padding: 8px 18px; min-height: 36px;
+    border-radius: 20px; border: 1.5px solid var(--accent);
+    background: transparent; color: var(--accent); cursor: pointer;
+    font-family: 'Pretendard', sans-serif; transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .edit-toggle-btn.active { background: var(--accent); color: white; }
+
+  .print-btn {
+    font-size: 12px; font-weight: 500; padding: 8px 14px; min-height: 36px;
+    border-radius: 20px; border: 1.5px solid var(--border);
+    background: transparent; color: var(--text-muted); cursor: pointer;
+    font-family: 'Pretendard', sans-serif; transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .print-btn:hover { border-color: var(--accent-light); color: var(--accent); }
+
+  /* 요약 바 */
+  .summary-bar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 28px 14px;
+    display: flex; gap: 0; align-items: flex-end;
+  }
+  .s-cell { flex: 0 0 auto; border-right: 1px solid var(--border-light); padding-right: 24px; margin-right: 24px; }
+  .s-cell:last-child { border-right: none; }
+  .s-label { font-size: 10px; color: var(--text-muted); margin-bottom: 2px; }
+  .s-value { font-size: 17px; font-weight: 700; }
+  .s-value.red { color: var(--red); }
+  .s-value.green { color: var(--green); }
+
+  /* 진행률 */
+  .progress-wrap {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 28px 14px;
+  }
+  .progress-meta { display: flex; justify-content: space-between; margin-bottom: 6px; flex-wrap: wrap; gap: 4px; }
+  .progress-pct { font-size: 11px; color: var(--text-muted); }
+  .progress-next { font-size: 11px; color: var(--accent); font-weight: 500; }
+  .progress-bg { background: var(--bg2); height: 5px; border-radius: 3px; overflow: hidden; }
+  .progress-fill { background: linear-gradient(90deg, var(--accent), var(--accent-light)); height: 100%; border-radius: 3px; transition: width 0.6s cubic-bezier(.4,0,.2,1); }
+
+  /* ── 탭 + 콘텐츠 PC 레이아웃 ── */
+  .main-area { display: flex; flex: 1; }
+
+  /* PC: 사이드 탭 */
+  .tabs {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 20px 0;
+    width: 160px;
+    flex-shrink: 0;
+    position: sticky;
+    top: 130px; /* 헤더 높이 */
+    align-self: flex-start;
+    height: calc(100vh - 130px);
+  }
+  .tab {
+    padding: 12px 20px; font-size: 13px; font-weight: 500;
+    color: var(--text-muted); cursor: pointer; transition: all 0.18s;
+    font-family: 'Pretendard', sans-serif; background: none;
+    border: none; text-align: left;
+    border-left: 3px solid transparent;
+    min-height: 44px; display: flex; align-items: center;
+  }
+  .tab.active { color: var(--accent); border-left-color: var(--accent); background: var(--accent-bg); font-weight: 600; }
+  .tab:hover:not(.active) { color: var(--text-mid); background: var(--bg); }
+
+  .content-area { flex: 1; padding: 24px 28px 60px; min-width: 0; }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* PC 2컬럼: 전체현황 탭 */
+  .overview-grid { display: grid; grid-template-columns: 1fr 280px; gap: 20px; align-items: start; }
+  .overview-main {}
+  .overview-side {}
+
+  /* 사이드 요약 패널 (PC) */
+  .side-panel {
+    background: var(--surface);
+    border: 1px solid var(--border-light);
+    border-radius: 14px;
+    padding: 18px;
+    position: sticky;
+    top: 150px;
+  }
+  .side-panel-title {
+    font-family: 'Nanum Myeongjo', serif;
+    font-size: 13px; font-weight: 700; color: var(--text-mid);
+    margin-bottom: 14px; padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-light);
+  }
+  .side-stat { margin-bottom: 12px; }
+  .side-stat-label { font-size: 10px; color: var(--text-muted); margin-bottom: 3px; }
+  .side-stat-value { font-size: 16px; font-weight: 700; }
+  .side-stat-value.red { color: var(--red); }
+  .side-stat-value.green { color: var(--green); }
+  .side-stat-value.accent { color: var(--accent); }
+  .side-divider { height: 1px; background: var(--border-light); margin: 14px 0; }
+  .side-next-item { padding: 10px 12px; background: var(--accent-bg); border-radius: 8px; border-left: 3px solid var(--accent); margin-bottom: 8px; }
+  .side-next-label { font-size: 10px; color: var(--accent); font-weight: 600; margin-bottom: 3px; letter-spacing: 0.5px; }
+  .side-next-name { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
+  .side-next-amount { font-size: 12px; color: var(--text-mid); }
+
+  /* 이번달 강조 배너 */
+  .thismonth-banner {
+    background: var(--thismonth-bg);
+    border: 1px solid var(--thismonth-border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .thismonth-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--thismonth); flex-shrink: 0;
+    animation: pulse 1.8s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(1.4); }
+  }
+  .thismonth-text { font-size: 12px; font-weight: 600; color: var(--thismonth); }
+  .thismonth-sub { font-size: 11px; color: var(--thismonth); opacity: 0.75; }
+
+  .section-title {
+    font-family: 'Nanum Myeongjo', serif;
+    font-size: 15px; font-weight: 700; color: var(--text-mid);
+    margin-bottom: 12px; margin-top: 26px;
+    padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-title:first-child { margin-top: 0; }
+  .section-title::before { content: ''; display: inline-block; width: 3px; height: 14px; background: var(--accent); border-radius: 2px; }
+
+  /* ── 채무 카드 ── */
+  .debt-card {
+    background: var(--surface); border: 1px solid var(--border-light);
+    border-radius: 12px; padding: 16px 16px 14px; margin-bottom: 10px;
+    transition: box-shadow 0.2s, border-color 0.2s;
+  }
+  .debt-card:hover { box-shadow: 0 2px 12px rgba(42,33,24,0.07); }
+  .debt-card.edit-mode { border-color: var(--accent-light); box-shadow: 0 0 0 3px rgba(139,94,60,0.07); }
+  .debt-card.is-done { opacity: 0.65; }
+  .debt-card.is-nextnow {
+    border-color: var(--nextnow-border);
+    box-shadow: 0 0 0 2px rgba(30,95,116,0.1);
+  }
+  .dc-badge.nextnow { background: var(--nextnow-bg); color: var(--nextnow); border: 1px solid var(--nextnow-border); font-weight: 700; }
+  .dc-schedule-tag.nextnow { color: var(--nextnow); background: var(--nextnow-bg); border-color: var(--nextnow-border); font-weight: 700; }
+  .nextnow-banner {
+    background: var(--nextnow-bg); border: 1px solid var(--nextnow-border);
+    border-radius: 10px; padding: 12px 14px; margin-bottom: 10px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .nextnow-icon { font-size: 16px; flex-shrink: 0; }
+  .nextnow-text { font-size: 12px; font-weight: 600; color: var(--nextnow); }
+  .nextnow-sub { font-size: 11px; color: var(--nextnow); opacity: 0.75; }
+
+  .dc-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; gap: 8px; }
+  .dc-name { font-weight: 600; font-size: 15px; color: var(--text); flex: 1; }
+  .dc-name.done { text-decoration: line-through; color: var(--text-muted); }
+  .dc-name-input { font-weight: 600; font-size: 15px; color: var(--text); border: none; border-bottom: 1.5px solid var(--accent-light); background: transparent; outline: none; flex: 1; font-family: 'Pretendard', sans-serif; padding-bottom: 2px; width: 100%; }
+  .dc-badges { display: flex; gap: 5px; flex-wrap: wrap; flex-shrink: 0; align-items: flex-start; }
+  .dc-badge { font-size: 10px; font-weight: 500; padding: 3px 10px; border-radius: 20px; white-space: nowrap; }
+  .dc-badge.loan { background: var(--surface2); color: var(--text-mid); border: 1px solid var(--border); }
+  .dc-badge.invest { background: var(--gold-bg); color: var(--gold); border: 1px solid var(--gold-border); }
+  .dc-badge.done { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+  .dc-badge.thismonth { background: var(--thismonth-bg); color: var(--thismonth); border: 1px solid var(--thismonth-border); font-weight: 700; }
+
+  .dc-amounts { display: flex; background: var(--bg); border-radius: 8px; overflow: hidden; margin-bottom: 11px; }
+  .dc-amount-cell { flex: 1; padding: 9px 10px; border-right: 1px solid var(--border-light); }
+  .dc-amount-cell:last-child { border-right: none; }
+  .dc-amount-label { font-size: 10px; color: var(--text-muted); margin-bottom: 3px; }
+  .dc-amount-value { font-size: 13px; font-weight: 700; color: var(--text); }
+  .dc-amount-value.remain { color: var(--red); }
+  .dc-amount-value.paid { color: var(--green); }
+  .dc-amount-value.gold { color: var(--gold); }
+  .dc-amount-input { font-size: 13px; font-weight: 700; color: var(--text); border: none; border-bottom: 1.5px solid var(--accent-light); background: transparent; outline: none; width: 100%; font-family: 'Pretendard', sans-serif; }
+
+  .dc-bar-bg { background: var(--bg2); height: 4px; border-radius: 2px; overflow: hidden; margin-bottom: 11px; }
+  .dc-bar-fill { height: 100%; background: linear-gradient(90deg, var(--green), #6A9E60); border-radius: 2px; transition: width 0.5s cubic-bezier(.4,0,.2,1); }
+  .dc-bar-fill.done-fill { background: linear-gradient(90deg, var(--green), var(--green)); }
+
+  .dc-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .dc-date { font-size: 11px; color: var(--text-muted); }
+  .dc-date-input { font-size: 11px; color: var(--text-muted); border: none; border-bottom: 1px solid var(--accent-light); background: transparent; outline: none; font-family: 'Pretendard', sans-serif; }
+  .dc-schedule-tag { font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 20px; color: var(--accent); background: var(--accent-bg); border: 1px solid #DEC9AA; white-space: nowrap; }
+  .dc-schedule-tag.green { color: var(--green); background: var(--green-bg); border-color: var(--green-border); }
+  .dc-schedule-tag.thismonth { color: var(--thismonth); background: var(--thismonth-bg); border-color: var(--thismonth-border); font-weight: 700; }
+  .dc-schedule-input { font-size: 11px; color: var(--text-mid); border: none; border-bottom: 1px solid var(--accent-light); background: transparent; outline: none; flex: 1; font-family: 'Pretendard', sans-serif; }
+
+  .dc-note { margin-top: 10px; padding: 8px 12px; background: var(--accent-bg); border-radius: 7px; font-size: 12px; color: var(--text-mid); line-height: 1.7; border-left: 2px solid var(--accent-light); }
+  .dc-note-input { width: 100%; font-size: 12px; color: var(--text-mid); border: none; outline: none; background: transparent; font-family: 'Pretendard', sans-serif; resize: none; line-height: 1.7; }
+
+  .dc-edit-actions { display: none; margin-top: 12px; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-light); }
+  .dc-edit-actions.visible { display: flex; }
+
+  /* 버튼 */
+  .btn-sm { flex: 1; padding: 10px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; border: none; font-family: 'Pretendard', sans-serif; transition: opacity 0.2s; min-height: 40px; }
+  .btn-sm:hover { opacity: 0.82; }
+  .btn-delete { background: var(--red-bg); color: var(--red); border: 1px solid #DDB8B0; }
+  .btn-full { width: 100%; padding: 12px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; font-family: 'Pretendard', sans-serif; transition: opacity 0.2s; min-height: 44px; }
+  .btn-full:hover { opacity: 0.87; }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-ghost { background: transparent; color: var(--text-muted); border: 1px solid var(--border); margin-top: 8px; }
+
+  /* 폼 */
+  .repay-form { background: var(--surface); border: 1.5px dashed var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; display: none; }
+  .repay-form.visible { display: block; }
+  .form-label { font-size: 11px; color: var(--text-muted); margin-bottom: 4px; font-weight: 600; letter-spacing: 0.3px; }
+  .form-input { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; color: var(--text); background: var(--bg); outline: none; font-family: 'Pretendard', sans-serif; margin-bottom: 12px; transition: border-color 0.2s; min-height: 44px; }
+  .form-input:focus { border-color: var(--accent-light); background: var(--surface); }
+  .form-select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; color: var(--text); background: var(--bg); outline: none; font-family: 'Pretendard', sans-serif; margin-bottom: 12px; appearance: none; min-height: 44px; }
+  .form-row { display: flex; gap: 8px; }
+  .form-row .form-group { flex: 1; }
+
+  /* 상환 내역 */
+  .repay-item { background: var(--surface); border: 1px solid var(--border-light); border-radius: 10px; padding: 13px 14px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 12px; transition: box-shadow 0.15s; }
+  .repay-item:hover { box-shadow: 0 1px 8px rgba(42,33,24,0.06); }
+  .repay-info { flex: 1; }
+  .repay-target { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
+  .repay-desc { font-size: 13px; font-weight: 500; color: var(--text); }
+  .repay-date { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .repay-right { text-align: right; flex-shrink: 0; }
+  .repay-amount { font-size: 14px; font-weight: 700; color: var(--green); }
+  .repay-del { font-size: 11px; color: var(--text-muted); cursor: pointer; margin-top: 4px; display: block; background: none; border: none; font-family: 'Pretendard', sans-serif; text-decoration: underline; min-height: 28px; }
+
+  /* 투자금 탭 */
+  .invest-summary { background: var(--gold-bg); border: 1px solid var(--gold-border); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  .invest-summary-title { font-family: 'Nanum Myeongjo', serif; font-size: 14px; font-weight: 700; color: var(--gold); margin-bottom: 14px; }
+  .invest-stats { display: flex; flex-wrap: wrap; gap: 0; }
+  .invest-stat { flex: 1; min-width: 80px; border-right: 1px solid var(--gold-border); padding-right: 16px; margin-right: 16px; }
+  .invest-stat:last-child { border-right: none; padding-right: 0; margin-right: 0; }
+  .invest-stat-label { font-size: 10px; color: var(--gold); opacity: 0.75; margin-bottom: 4px; }
+  .invest-stat-value { font-size: 16px; font-weight: 700; color: var(--gold); }
+
+  .year-plan-table { background: var(--surface); border: 1px solid var(--border-light); border-radius: 12px; overflow: hidden; margin-bottom: 10px; }
+  .year-plan-header { display: grid; grid-template-columns: 60px 1fr 1fr 1fr; background: var(--bg2); padding: 10px 14px; font-size: 10px; color: var(--text-muted); font-weight: 700; letter-spacing: 0.5px; gap: 4px; }
+  .year-plan-row { display: grid; grid-template-columns: 60px 1fr 1fr 1fr; padding: 11px 14px; gap: 4px; border-top: 1px solid var(--border-light); font-size: 12px; align-items: center; transition: background 0.15s; }
+  .year-plan-row:hover { background: var(--bg); }
+  .year-plan-row.current { background: var(--accent-bg); }
+  .yr-label { font-weight: 700; color: var(--text-mid); }
+  .yr-plan { color: var(--text-mid); }
+  .yr-actual { color: var(--green); font-weight: 600; }
+  .yr-actual.zero { color: var(--text-muted); font-weight: 400; }
+  .yr-remain { color: var(--red); font-size: 11px; }
+  .yr-remain.done { color: var(--green); font-weight: 600; }
+
+  /* 타임라인 */
+  .timeline-wrap { background: var(--surface); border: 1px solid var(--border-light); border-radius: 12px; padding: 20px 20px; }
+  .tl-row { display: flex; gap: 14px; padding-bottom: 20px; position: relative; }
+  .tl-row:last-child { padding-bottom: 0; }
+  .tl-row:not(:last-child)::after { content: ''; position: absolute; left: 6px; top: 20px; bottom: 0; width: 1px; background: var(--border); }
+  .tl-dot { width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+  .tl-dot.done { background: var(--green); }
+  .tl-dot.near { background: var(--accent); }
+  .tl-dot.mid { background: transparent; border: 2px solid var(--text-muted); }
+  .tl-dot.long { background: var(--gold); }
+  .tl-info { flex: 1; }
+  .tl-date { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
+  .tl-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+  .tl-amount { font-size: 12px; color: var(--text-mid); }
+  .tl-status { font-size: 10px; font-weight: 600; padding: 3px 9px; border-radius: 10px; white-space: nowrap; flex-shrink: 0; align-self: flex-start; margin-top: 2px; }
+  .tl-status.done { background: var(--green-bg); color: var(--green); }
+  .tl-status.upcoming { background: var(--accent-bg); color: var(--accent); }
+  .tl-status.pending { background: var(--bg2); color: var(--text-muted); }
+
+  /* 메모 */
+  .memo-card { background: var(--surface); border: 1px solid var(--border-light); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+  .memo-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .memo-badge { font-size: 10px; font-weight: 500; padding: 3px 10px; border-radius: 20px; }
+  .memo-badge.shared { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+  .memo-badge.private { background: var(--surface2); color: var(--text-muted); border: 1px solid var(--border); }
+  .memo-date { font-size: 11px; color: var(--text-muted); }
+  .memo-text { font-size: 13px; color: var(--text-mid); line-height: 1.75; }
+  .memo-actions { display: none; margin-top: 10px; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border-light); }
+  .memo-actions.visible { display: flex; }
+
+  /* 추가 버튼 */
+  .add-btn { width: 100%; padding: 13px; border-radius: 12px; border: 1.5px dashed var(--border); background: transparent; color: var(--text-muted); font-size: 13px; cursor: pointer; font-family: 'Pretendard', sans-serif; transition: all 0.2s; margin-bottom: 10px; margin-top: 4px; min-height: 48px; }
+  .add-btn:hover { border-color: var(--accent-light); color: var(--accent); background: var(--accent-bg); }
+
+  /* 모달 */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(42,33,24,0.45); z-index: 500; align-items: flex-end; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal-sheet {
+    background: var(--surface); border-radius: 20px 20px 0 0;
+    padding: 24px 20px;
+    padding-bottom: calc(36px + env(safe-area-inset-bottom));
+    width: 100%; max-width: 520px;
+    animation: slideUp 0.22s cubic-bezier(.4,0,.2,1);
+    max-height: 90vh; overflow-y: auto;
+  }
+  @keyframes slideUp { from { transform: translateY(48px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .modal-handle { width: 36px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 20px; }
+  .modal-title { font-family: 'Nanum Myeongjo', serif; font-size: 17px; font-weight: 700; color: var(--text); margin-bottom: 20px; }
+  .modal-close { float: right; background: none; border: none; font-size: 20px; color: var(--text-muted); cursor: pointer; line-height: 1; padding: 4px; min-width: 32px; min-height: 32px; }
+
+  /* 토스트 */
+  .toast {
+    position: fixed; bottom: calc(24px + env(safe-area-inset-bottom));
+    left: 50%; transform: translateX(-50%) translateY(60px);
+    background: var(--text); color: white; padding: 11px 22px;
+    border-radius: 22px; font-size: 13px; font-weight: 500;
+    opacity: 0; transition: all 0.28s cubic-bezier(.4,0,.2,1); z-index: 999; white-space: nowrap;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .empty-state { text-align: center; padding: 36px 20px; color: var(--text-muted); font-size: 13px; line-height: 1.8; }
+
+  /* ── 모바일 ── */
+  @media (max-width: 720px) {
+    .app-shell { max-width: 100%; }
+    .header { padding: 20px 16px 14px; }
+    .header-title { font-size: 20px; }
+    .summary-bar { padding: 10px 16px 12px; overflow-x: auto; scrollbar-width: none; }
+    .summary-bar::-webkit-scrollbar { display: none; }
+    .progress-wrap { padding: 10px 16px 13px; }
+    .main-area { flex-direction: column; }
+    .tabs {
+      flex-direction: row; width: 100%; height: auto;
+      border-right: none; border-bottom: 1px solid var(--border);
+      padding: 0; overflow-x: auto; scrollbar-width: none;
+      position: static;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab {
+      border-left: none; border-bottom: 3px solid transparent;
+      padding: 12px 16px; flex-shrink: 0; text-align: center;
+      justify-content: center; border-radius: 0;
+    }
+    .tab.active { background: transparent; border-bottom-color: var(--accent); border-left-color: transparent; }
+    .content-area { padding: 16px 14px 80px; }
+    .overview-grid { grid-template-columns: 1fr; }
+    .overview-side { display: none; }
+    .side-panel { display: none; }
+    .modal-overlay { align-items: flex-end; }
+    .header-right { gap: 6px; }
+    .last-modified { display: none; }
+    .print-btn { display: none; }
+    .s-value { font-size: 15px; }
+  }
+
+  /* ── 인쇄 ── */
+  @media print {
+    .tabs, .edit-toggle-btn, .print-btn, .add-btn, .modal-overlay, .toast, .repay-form { display: none !important; }
+    .tab-pane { display: block !important; }
+    .header { position: static; }
+    .main-area { flex-direction: column; }
+    .overview-side { display: none; }
+    .content-area { padding: 0; }
+    body { background: white; }
+    .debt-card, .memo-card, .repay-item { break-inside: avoid; }
+    .section-title { margin-top: 18px; }
+  }
+
+  /* 다음 상환 예정 바 */
+  .schedule-bar {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 10px 28px; display: flex; gap: 8px; overflow-x: auto;
+    scrollbar-width: none; flex-wrap: wrap;
+  }
+  .schedule-bar::-webkit-scrollbar { display: none; }
+  .schedule-chip {
+    display: flex; align-items: center; gap: 7px;
+    padding: 6px 12px; border-radius: 20px; font-size: 11px;
+    font-weight: 500; white-space: nowrap; flex-shrink: 0;
+  }
+  .schedule-chip.next { background: var(--nextnow-bg); color: var(--nextnow); border: 1px solid var(--nextnow-border); }
+  .schedule-chip.invest { background: var(--gold-bg); color: var(--gold); border: 1px solid var(--gold-border); }
+  .schedule-chip.thismonth { background: var(--thismonth-bg); color: var(--thismonth); border: 1px solid var(--thismonth-border); }
+  .schedule-chip-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+
+  /* 비밀번호 잠금 화면 */
+  .lock-screen {
+    position: fixed; inset: 0; background: var(--bg);
+    z-index: 9999; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 24px;
+  }
+  .lock-logo { font-family: 'Nanum Myeongjo', serif; font-size: 13px; color: var(--text-muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 10px; }
+  .lock-title { font-family: 'Nanum Myeongjo', serif; font-size: 28px; font-weight: 800; color: var(--text); margin-bottom: 6px; letter-spacing: -0.5px; }
+  .lock-sub { font-size: 12px; color: var(--text-muted); margin-bottom: 36px; }
+  .lock-dots { display: flex; gap: 14px; margin-bottom: 32px; }
+  .lock-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--border); transition: background 0.15s; }
+  .lock-dot.filled { background: var(--accent); }
+  .lock-dot.error { background: var(--red); }
+  .lock-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 240px; }
+  .lock-key {
+    height: 60px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--surface); font-size: 20px; font-weight: 600;
+    color: var(--text); cursor: pointer; font-family: 'Pretendard', sans-serif;
+    transition: all 0.1s; display: flex; align-items: center; justify-content: center;
+  }
+  .lock-key:active { background: var(--accent-bg); border-color: var(--accent-light); transform: scale(0.96); }
+  .lock-key.del { font-size: 16px; color: var(--text-muted); }
+  .lock-key.empty { background: transparent; border-color: transparent; cursor: default; }
+  .lock-error-msg { font-size: 12px; color: var(--red); margin-top: 16px; min-height: 18px; text-align: center; }
+
+  @media (max-width: 720px) {
+    .schedule-bar { padding: 10px 14px; }
+  }
+  .invest-pay-item {
+    background: var(--surface); border: 1px solid var(--border-light);
+    border-radius: 10px; padding: 14px 16px; margin-bottom: 8px;
+    transition: box-shadow 0.15s;
+  }
+  .invest-pay-item:hover { box-shadow: 0 1px 8px rgba(42,33,24,0.06); }
+  .invest-pay-item.early { border-left: 3px solid var(--red); }
+  .invest-pay-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+  .invest-pay-badge { font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 10px; }
+  .invest-pay-badge.monthly { background: var(--gold-bg); color: var(--gold); border: 1px solid var(--gold-border); }
+  .invest-pay-badge.early { background: var(--red-bg); color: var(--red); border: 1px solid #DDB8B0; }
+  .invest-pay-amount { font-size: 15px; font-weight: 700; color: var(--green); }
+  .invest-pay-meta { font-size: 11px; color: var(--text-muted); margin-bottom: 6px; }
+  .invest-pay-breakdown { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+  .invest-pay-chip { font-size: 11px; color: var(--text-mid); background: var(--bg2); padding: 3px 10px; border-radius: 20px; }
+  .invest-pay-del { font-size: 11px; color: var(--text-muted); cursor: pointer; display: block; background: none; border: none; font-family: 'Pretendard', sans-serif; text-decoration: underline; margin-top: 2px; }
+  input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  input[type=number] { -moz-appearance: textfield; }
+</style>
+</head>
+<body>
+
+<!-- 비밀번호 잠금 화면 -->
+<div class="lock-screen" id="lockScreen">
+  <div class="lock-logo">채무 상환 계획서</div>
+  <div class="lock-title">Cho J Y</div>
+  <div class="lock-sub">4자리 비밀번호를 입력하세요</div>
+  <div class="lock-dots" id="lockDots">
+    <div class="lock-dot" id="ld0"></div>
+    <div class="lock-dot" id="ld1"></div>
+    <div class="lock-dot" id="ld2"></div>
+    <div class="lock-dot" id="ld3"></div>
+  </div>
+  <div class="lock-keypad">
+    <button class="lock-key" onclick="lockInput('1')">1</button>
+    <button class="lock-key" onclick="lockInput('2')">2</button>
+    <button class="lock-key" onclick="lockInput('3')">3</button>
+    <button class="lock-key" onclick="lockInput('4')">4</button>
+    <button class="lock-key" onclick="lockInput('5')">5</button>
+    <button class="lock-key" onclick="lockInput('6')">6</button>
+    <button class="lock-key" onclick="lockInput('7')">7</button>
+    <button class="lock-key" onclick="lockInput('8')">8</button>
+    <button class="lock-key" onclick="lockInput('9')">9</button>
+    <button class="lock-key empty"></button>
+    <button class="lock-key" onclick="lockInput('0')">0</button>
+    <button class="lock-key del" onclick="lockDel()">⌫</button>
+  </div>
+  <div class="lock-error-msg" id="lockError"></div>
+</div>
+<div class="app-shell">
+
+<!-- 헤더 -->
+<div class="header">
+  <div class="header-inner">
+    <div class="header-left">
+      <div class="header-label">채무 상환 계획서</div>
+      <div class="header-title" style="font-weight:800;letter-spacing:-0.5px">Cho J Y</div>
+      <div class="header-signatories">
+        <span>작성 및 관리: <strong>Lee S M</strong></span>
+        <span class="sig-divider">·</span>
+        <span>확인: <strong>Cho J Y</strong></span>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="last-modified" id="lastModified"></div>
+      <button class="print-btn" onclick="window.print()">🖨 인쇄 / PDF</button>
+      <button class="edit-toggle-btn" id="editToggleBtn" onclick="toggleEditMode()">수정 모드</button>
+    </div>
+  </div>
+</div>
+
+<!-- 요약 바 -->
+<div class="summary-bar">
+  <div class="s-cell">
+    <div class="s-label">총 채무</div>
+    <div class="s-value" id="totalDebt">—</div>
+  </div>
+  <div class="s-cell">
+    <div class="s-label">상환 완료</div>
+    <div class="s-value green" id="totalPaid">—</div>
+  </div>
+  <div class="s-cell">
+    <div class="s-label">잔액</div>
+    <div class="s-value red" id="totalRemain">—</div>
+  </div>
+  <div class="s-cell">
+    <div class="s-label">투자금 잔액</div>
+    <div class="s-value" id="investRemainHeader" style="color:var(--gold)">—</div>
+  </div>
+</div>
+
+<!-- 진행률 -->
+<div class="progress-wrap">
+  <div class="progress-meta">
+    <div class="progress-pct" id="progressPct">상환률 0%</div>
+    <div class="progress-next" id="progressNext"></div>
+  </div>
+  <div class="progress-bg">
+    <div class="progress-fill" id="progressFill" style="width:0%"></div>
+  </div>
+</div>
+
+<!-- 다음 상환 예정 + 투자금 납입 일정 바 -->
+<div class="schedule-bar" id="scheduleBar"></div>
+
+<!-- 메인 -->
+<div class="main-area">
+
+  <!-- 탭 (PC: 사이드, 모바일: 상단) -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('overview')">전체 현황</button>
+    <button class="tab" onclick="switchTab('repay')">상환 내역</button>
+    <button class="tab" onclick="switchTab('invest')">투자금 계획</button>
+    <button class="tab" onclick="switchTab('timeline')">일정</button>
+    <button class="tab" onclick="switchTab('memo')">메모</button>
+  </div>
+
+  <div class="content-area">
+
+    <!-- 전체 현황 -->
+    <div class="tab-pane active" id="tab-overview">
+      <div class="overview-grid">
+        <div class="overview-main">
+          <div id="thismonthBanner"></div>
+          <div id="nextnowBanner"></div>
+          <div class="section-title">채무 항목</div>
+          <div id="debtList"></div>
+          <button class="add-btn" id="addDebtBtn" style="display:none" onclick="openModal('addDebtModal')">+ 채무 항목 추가</button>
+        </div>
+        <div class="overview-side">
+          <div class="side-panel" id="sidePanel"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 상환 내역 -->
+    <div class="tab-pane" id="tab-repay">
+      <div class="section-title">상환 내역 등록</div>
+      <button class="add-btn" id="openRepayFormBtn" onclick="toggleForm('repayForm','openRepayFormBtn','+ 상환 내역 추가')">+ 상환 내역 추가</button>
+      <div class="repay-form" id="repayForm">
+        <div class="form-label">항목 선택</div>
+        <select class="form-select" id="repayTarget"></select>
+        <div class="form-row">
+          <div class="form-group">
+            <div class="form-label">금액 (원)</div>
+            <input class="form-input" type="number" id="repayAmount" placeholder="예: 4500000">
+          </div>
+          <div class="form-group">
+            <div class="form-label">날짜</div>
+            <input class="form-input" type="date" id="repayDate">
+          </div>
+        </div>
+        <div class="form-label">적요</div>
+        <input class="form-input" type="text" id="repayDesc" placeholder="예: 5월 우선 상환">
+        <button class="btn-full btn-primary" onclick="addRepayment()">등록</button>
+        <button class="btn-full btn-ghost" onclick="toggleForm('repayForm','openRepayFormBtn','+ 상환 내역 추가')">취소</button>
+      </div>
+      <div class="section-title">내역</div>
+      <div id="repayList"></div>
+    </div>
+
+    <!-- 투자금 계획 -->
+    <div class="tab-pane" id="tab-invest">
+      <div class="invest-summary">
+        <div class="invest-summary-title">투자금 10년 분할 상환 계획 (2027.01 ~ 2036.12)</div>
+        <div class="invest-stats">
+          <div class="invest-stat">
+            <div class="invest-stat-label">투자 원금 합계</div>
+            <div class="invest-stat-value" id="investPrincipal">—</div>
+          </div>
+          <div class="invest-stat">
+            <div class="invest-stat-label">납입 완료</div>
+            <div class="invest-stat-value" id="investPaid">—</div>
+          </div>
+          <div class="invest-stat">
+            <div class="invest-stat-label">잔액 (총 상환액)</div>
+            <div class="invest-stat-value" id="investRemain">—</div>
+          </div>
+          <div class="invest-stat">
+            <div class="invest-stat-label">납입 횟수</div>
+            <div class="invest-stat-value" id="investCount">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 월 납입 등록 -->
+      <div class="section-title">납입 등록</div>
+      <button class="add-btn" id="openInvestPayFormBtn" onclick="openInvestPayModal('monthly')">+ 이번 달 납입 등록 (월 44만)</button>
+      <button class="add-btn" style="border-color:var(--red);color:var(--red);margin-top:-4px" onclick="openInvestPayModal('early')">⚡ 조기 상환 등록</button>
+
+      <!-- 납입 내역 -->
+      <div class="section-title">납입 내역</div>
+      <div id="investPayList"></div>
+
+      <!-- 연도별 계획표 -->
+      <div class="section-title" style="margin-top:24px">연도별 상환 계획표</div>
+      <div class="year-plan-table">
+        <div class="year-plan-header">
+          <div>연도</div><div>연간 계획</div><div>실제 납입</div><div>계획 잔액</div>
+        </div>
+        <div id="yearPlanRows"></div>
+      </div>
+      <div id="investTotalNote" style="font-size:11px;color:var(--text-muted);margin-top:8px;padding:0 4px;line-height:1.9"></div>
+    </div>
+
+    <!-- 일정 -->
+    <div class="tab-pane" id="tab-timeline">
+      <div class="section-title">상환 일정</div>
+      <div class="timeline-wrap" id="timelineWrap"></div>
+    </div>
+
+    <!-- 메모 -->
+    <div class="tab-pane" id="tab-memo">
+      <div class="section-title">공동 확인 메모</div>
+      <div id="sharedMemoList"></div>
+      <button class="add-btn" onclick="openAddMemoModal('shared')">+ 공동 메모 추가</button>
+      <div class="section-title">내부 메모</div>
+      <div id="privateMemoList"></div>
+      <button class="add-btn" onclick="openAddMemoModal('private')">+ 내부 메모 추가</button>
+    </div>
+
+  </div>
+</div><!-- /main-area -->
+
+</div><!-- /app-shell -->
+
+<!-- 채무 추가 모달 -->
+<div class="modal-overlay" id="addDebtModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <button class="modal-close" onclick="closeModal('addDebtModal')">✕</button>
+    <div class="modal-title">채무 항목 추가</div>
+    <div class="form-label">항목명</div>
+    <input class="form-input" type="text" id="newDebtName" placeholder="예: 현금 대여">
+    <div class="form-label">유형</div>
+    <select class="form-select" id="newDebtType">
+      <option value="loan">일반 대여</option>
+      <option value="deposit">보증금</option>
+      <option value="invest">투자금</option>
+    </select>
+    <div class="form-row">
+      <div class="form-group">
+        <div class="form-label">원금 (원)</div>
+        <input class="form-input" type="number" id="newDebtAmount" placeholder="0">
+      </div>
+      <div class="form-group">
+        <div class="form-label">발생일</div>
+        <input class="form-input" type="date" id="newDebtDate">
+      </div>
+    </div>
+    <div class="form-label">상환 일정 메모</div>
+    <input class="form-input" type="text" id="newDebtSchedule" placeholder="예: 2025.07 상환 예정">
+    <div class="form-label">이번 달 상환 여부</div>
+    <select class="form-select" id="newDebtThisMonth">
+      <option value="">해당 없음</option>
+      <option value="thismonth">이번 달 상환 예정</option>
+    </select>
+    <div class="form-label">비고</div>
+    <input class="form-input" type="text" id="newDebtNote" placeholder="상환 방법 등 (선택)">
+    <button class="btn-full btn-primary" onclick="addDebt()">추가</button>
+  </div>
+</div>
+
+<!-- 투자금 납입 모달 -->
+<div class="modal-overlay" id="investPayModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <button class="modal-close" onclick="closeModal('investPayModal')">✕</button>
+    <div class="modal-title" id="investPayModalTitle">납입 등록</div>
+
+    <!-- 납입 유형 표시 -->
+    <div id="investPayTypeDesc" style="font-size:12px;color:var(--text-muted);margin-bottom:16px;padding:10px 12px;background:var(--bg);border-radius:8px;line-height:1.7"></div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <div class="form-label">납입 금액 (원)</div>
+        <input class="form-input" type="number" id="investPayAmount" placeholder="440000">
+      </div>
+      <div class="form-group">
+        <div class="form-label">납입 날짜</div>
+        <input class="form-input" type="date" id="investPayDate">
+      </div>
+    </div>
+
+    <!-- 조기상환 시: 1차·2차 개별 입력 -->
+    <div id="investPayBreakdown" style="display:none">
+      <div style="font-size:11px;font-weight:700;color:var(--red);margin-bottom:10px;letter-spacing:0.3px">⚡ 조기 상환 — 1차·2차 개별 금액 입력</div>
+      <div class="form-row">
+        <div class="form-group">
+          <div class="form-label">[1차] 비장탄 금액</div>
+          <input class="form-input" type="number" id="investPay1st" placeholder="0" oninput="syncInvestTotal()">
+        </div>
+        <div class="form-group">
+          <div class="form-label">[2차] 맹그로브 금액</div>
+          <input class="form-input" type="number" id="investPay2nd" placeholder="0" oninput="syncInvestTotal()">
+        </div>
+      </div>
+      <div id="investPaySyncNote" style="font-size:11px;color:var(--text-muted);margin-top:-6px;margin-bottom:10px"></div>
+    </div>
+
+    <div class="form-label">적요 (선택)</div>
+    <input class="form-input" type="text" id="investPayDesc" placeholder="예: 2027년 1월 균등 납입">
+
+    <button class="btn-full btn-primary" onclick="addInvestPayment()">등록</button>
+    <button class="btn-full btn-ghost" onclick="closeModal('investPayModal')">취소</button>
+  </div>
+</div>
+<div class="modal-overlay" id="addMemoModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <button class="modal-close" onclick="closeModal('addMemoModal')">✕</button>
+    <div class="modal-title" id="addMemoModalTitle">메모 추가</div>
+    <div class="form-label">내용</div>
+    <textarea class="form-input" id="newMemoText" rows="5" placeholder="내용을 입력하세요" style="resize:none;min-height:120px"></textarea>
+    <button class="btn-full btn-primary" onclick="addMemo()">저장</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── 초기 데이터 ──────────────────────────────────
+const DEFAULT = {
+  editMode: false,
+  lastSaved: '',
+  debts: [
+    { id:1, name:'기타 · 450B', type:'loan', principal:4500000, date:'2025-01-23', schedule:'2026.05.15 상환 예정', scheduleColor:'', thisMonth:false, note:'2026년 5월 15일 상환 계획' },
+    { id:2, name:'공장 보증금 대여', type:'deposit', principal:59000000, date:'', schedule:'2026.08.10 반환 예정', scheduleColor:'', thisMonth:false, note:'2026년 8월 10일 공장 철수 후 보증금 반환분으로 우선 상환' },
+    { id:3, name:'현금 대여', type:'loan', principal:40000000, date:'', schedule:'2026.08 이후 상환 예정', scheduleColor:'', thisMonth:false, note:'보증금 반환분 2,000만 + 추가 조달 2,000만 (2026년 중 확보 예정)으로 상환' },
+    { id:4, name:'[1차] 비장탄 투자금', type:'invest', principal:24000000, date:'2024-10-01', schedule:'2027.01 ~ 10년 균등', scheduleColor:'', thisMonth:false, note:'원금 2,400만 + 이율 10% 240만 = 합계 2,640만 · 월 220,000원 균등납입 · 2027년 1월 1일 시작' },
+    { id:5, name:'[2차] 맹그로브 투자금', type:'invest', principal:24000000, date:'2025-02-19', schedule:'2027.01 ~ 10년 균등', scheduleColor:'', thisMonth:false, note:'원금 2,400만 + 이율 10% 240만 = 합계 2,640만 · 월 220,000원 균등납입 · 2027년 1월 1일 시작' },
+  ],
+  repayments: [],
+  profitPayments: [],
+  investPayments: [], // {id, date, amount, desc, type:'monthly'|'early', breakdown:[{debtId,amount}]}
+  memos: [
+    { id:9, type:'shared', text:'투자금(1차·2차)의 10년 상환 일정은 상호 협의 후 확정 예정입니다. 수익금 10%는 별도 항목으로 관리됩니다.', date:'2025-04-10' },
+  ],
+  nextId: 20,
+};
+
+let S = JSON.parse(JSON.stringify(DEFAULT));
+
+// ── 저장/불러오기 ─────────────────────────────────
+function save() {
+  S.lastSaved = new Date().toISOString();
+  try { localStorage.setItem('jy_debt_v5', JSON.stringify(S)); } catch(e){}
+  renderLastModified();
+}
+function load() {
+  try {
+    // v5 우선, 없으면 v4 마이그레이션
+    const r5 = localStorage.getItem('jy_debt_v5');
+    if (r5) { S = JSON.parse(r5); return; }
+    const r4 = localStorage.getItem('jy_debt_v4');
+    if (r4) {
+      const old = JSON.parse(r4);
+      S = { ...S, ...old };
+      if (!S.investPayments) S.investPayments = [];
+      // v4 데이터 마이그레이션 완료
+    }
+  } catch(e) {}
+}
+
+// ── 포맷 ──────────────────────────────────────────
+function fmt(n) {
+  if(n===0) return '0원';
+  const uk=Math.floor(n/100000000), man=Math.floor((n%100000000)/10000), won=n%10000;
+  let s='';
+  if(uk>0) s+=uk+'억 ';
+  if(man>0) s+=man.toLocaleString()+'만';
+  if(won>0) s+=(s?' ':'')+won.toLocaleString()+'원';
+  else if(s) s=s.trim();
+  return s||'0원';
+}
+function fmtFull(n) { return n.toLocaleString()+'원'; }
+function today() { return new Date().toISOString().slice(0,10); }
+function fmtDate(d) { return d?d.replace(/-/g,'.'):'—'; }
+function fmtDateKo(d) {
+  if(!d) return '—';
+  const [y,m,day]=d.split('-');
+  return `${y}년 ${+m}월 ${+day}일`;
+}
+function nowKo() {
+  const n=new Date();
+  return `${n.getFullYear()}.${String(n.getMonth()+1).padStart(2,'0')}.${String(n.getDate()).padStart(2,'0')} ${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`;
+}
+
+// ── 계산 ──────────────────────────────────────────
+// 투자금은 investPayments에서, 일반 채무는 repayments에서 관리 (완전 분리)
+function isInvestDebt(id) { const d=S.debts.find(x=>x.id===id); return d&&d.type==='invest'; }
+
+// 일반 채무 상환액 (투자금 제외)
+function getPaid(id) {
+  if (isInvestDebt(id)) {
+    // 투자금: investPayments에서 breakdown 기준으로 계산
+    return S.investPayments.reduce((s,p) => {
+      const bd = p.breakdown||[];
+      const mine = bd.find(b=>b.debtId===id);
+      return s + (mine ? mine.amount : 0);
+    }, 0);
+  }
+  return S.repayments.filter(r=>r.debtId===id).reduce((s,r)=>s+r.amount,0);
+}
+
+// 투자금 전체 납입액 (investPayments 합산)
+function getInvestPaid() { return S.investPayments.reduce((s,p)=>s+p.amount,0); }
+
+// 총 상환액 = 일반 상환 + 투자금 납입 (중복 없음)
+function getTotalPaid() {
+  const generalPaid = S.repayments.reduce((s,r)=>s+r.amount,0);
+  const investPaid  = getInvestPaid();
+  return generalPaid + investPaid;
+}
+
+function getTotalPrincipal() { return S.debts.reduce((s,d)=>s+d.principal,0); }
+function getInvestPrincipal() { return S.debts.filter(d=>d.type==='invest').reduce((s,d)=>s+d.principal,0); }
+// 투자금은 균등상환 기준 총액 5280만 사용
+const INVEST_TOTAL = 52800000;
+const INVEST_MONTHLY = 440000;
+const INVEST_ANNUAL = INVEST_MONTHLY * 12;
+function getInvestRemain() { return Math.max(0, INVEST_TOTAL - getInvestPaid()); }
+function getTotalProfit() { return S.profitPayments.reduce((s,p)=>s+p.amount,0); }
+
+// 채무 카드용: 투자금은 INVEST_TOTAL 기준 잔액 반환
+function getDebtRemain(d) {
+  if (d.type==='invest') {
+    // 투자금은 전체 INVEST_TOTAL에서 전체 납입액 비율로 계산
+    const ip = getInvestPrincipal();
+    const ratio = ip > 0 ? d.principal / ip : 0.5;
+    const myPaid = Math.round(getInvestPaid() * ratio);
+    const myTotal = Math.round(INVEST_TOTAL * ratio);
+    return Math.max(0, myTotal - myPaid);
+  }
+  return Math.max(0, d.principal - getPaid(d.id));
+}
+
+// ── 비밀번호 잠금 ─────────────────────────────────
+const LOCK_CODE = '2026';
+let lockBuffer = '';
+
+function lockInput(n) {
+  if (lockBuffer.length >= 4) return;
+  lockBuffer += n;
+  updateLockDots();
+  if (lockBuffer.length === 4) {
+    setTimeout(() => {
+      if (lockBuffer === LOCK_CODE) {
+        document.getElementById('lockScreen').style.display = 'none';
+        try { sessionStorage.setItem('jy_unlocked', '1'); } catch(e) {}
+      } else {
+        document.querySelectorAll('.lock-dot').forEach(d => d.classList.add('error'));
+        document.getElementById('lockError').textContent = '비밀번호가 올바르지 않습니다';
+        setTimeout(() => {
+          lockBuffer = '';
+          document.querySelectorAll('.lock-dot').forEach(d => { d.classList.remove('filled','error'); });
+          document.getElementById('lockError').textContent = '';
+        }, 700);
+      }
+    }, 120);
+  }
+}
+
+function lockDel() {
+  lockBuffer = lockBuffer.slice(0, -1);
+  updateLockDots();
+}
+
+function updateLockDots() {
+  for (let i = 0; i < 4; i++) {
+    const el = document.getElementById('ld' + i);
+    if (el) el.classList.toggle('filled', i < lockBuffer.length);
+  }
+}
+
+function checkLock() {
+  try {
+    if (sessionStorage.getItem('jy_unlocked') === '1') {
+      document.getElementById('lockScreen').style.display = 'none';
+    }
+  } catch(e) {}
+}
+
+// ── scheduleBar 렌더 ─────────────────────────────
+function renderScheduleBar() {
+  const bar = document.getElementById('scheduleBar');
+  if (!bar) return;
+  const chips = [];
+
+  // 이번 달 상환
+  S.debts.filter(d => d.thisMonth && getDebtRemain(d) > 0).forEach(d => {
+    chips.push({ cls:'thismonth', icon:'●', text:`이번 달 · ${d.name}`, sub: fmt(getDebtRemain(d)) });
+  });
+
+  // 다음 상환 예정 (일반 채무)
+  const nextDebt = S.debts.find(d => d.type!=='invest' && !d.thisMonth && getDebtRemain(d) > 0);
+  if (nextDebt) {
+    chips.push({ cls:'next', icon:'📌', text:`다음 예정 · ${nextDebt.name}`, sub: `${nextDebt.schedule} · ${fmt(getDebtRemain(nextDebt))}` });
+  }
+
+  // 투자금 납입 일정
+  const investRemain = getInvestRemain();
+  if (investRemain > 0) {
+    const paidCount = S.investPayments.length;
+    const remaining = 120 - paidCount;
+    // 다음 납입 예정 월 계산 (2027.01 기준)
+    const start = new Date(2027, 0, 1);
+    const nextPayDate = new Date(start.setMonth(start.getMonth() + paidCount));
+    const nextPayStr = `${nextPayDate.getFullYear()}.${String(nextPayDate.getMonth()+1).padStart(2,'0')}.01`;
+    chips.push({ cls:'invest', icon:'💳', text:`투자금 균등납입 · ${paidCount}회 완료`, sub: `다음 ${nextPayStr} · 잔여 ${remaining}회 · 잔액 ${fmt(investRemain)}` });
+  } else if (S.investPayments.length > 0) {
+    chips.push({ cls:'invest', icon:'✅', text:'투자금 납입 완료', sub:'120회 전액 상환' });
+  }
+
+  if (!chips.length) {
+    bar.innerHTML = '<div style="padding:6px 0;font-size:12px;color:var(--green);font-weight:600">🎉 모든 항목 상환 완료</div>';
+    return;
+  }
+
+  bar.innerHTML = chips.map(c => `
+    <div class="schedule-chip ${c.cls}">
+      <div class="schedule-chip-dot"></div>
+      <div>
+        <div style="font-weight:600">${c.text}</div>
+        <div style="font-size:10px;opacity:0.8;margin-top:1px">${c.sub}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ── 렌더 ──────────────────────────────────────────
+function render() { renderSummary(); renderScheduleBar(); renderDebtList(); renderRepayList(); renderInvestTab(); renderTimeline(); renderMemos(); renderSidePanel(); renderThisMonthBanner(); renderLastModified(); }
+
+function renderLastModified() {
+  const el=document.getElementById('lastModified');
+  if(el) el.textContent = S.lastSaved ? '최종 저장 ' + fmtDate(S.lastSaved.slice(0,10)) + ' ' + S.lastSaved.slice(11,16) : '';
+}
+
+function renderSummary() {
+  // 일반 채무 합계 (투자금 제외)
+  const generalDebts = S.debts.filter(d=>d.type!=='invest');
+  const generalPrincipal = generalDebts.reduce((s,d)=>s+d.principal,0);
+  const generalPaid = S.repayments.reduce((s,r)=>s+r.amount,0);
+  // 투자금은 균등상환 총액 기준
+  const total = generalPrincipal + INVEST_TOTAL;
+  const paid  = generalPaid + getInvestPaid();
+  const remain = Math.max(0, total - paid);
+  const pct = total>0 ? Math.round(paid/total*100) : 0;
+
+  document.getElementById('totalDebt').textContent    = fmt(generalPrincipal + getInvestPrincipal());
+  document.getElementById('totalPaid').textContent    = fmt(paid);
+  document.getElementById('totalRemain').textContent  = fmt(remain);
+  document.getElementById('investRemainHeader').textContent = fmt(getInvestRemain());
+  document.getElementById('progressPct').textContent  = `상환률 ${pct}%`;
+  document.getElementById('progressFill').style.width = pct+'%';
+
+  // 다음 예정: 미완료 일반 채무 중 첫 번째
+  const nextDebt = generalDebts.find(d => getDebtRemain(d) > 0);
+  const investPending = getInvestRemain() > 0;
+  let nextText = '';
+  if (nextDebt) nextText = `다음 › ${nextDebt.schedule}`;
+  else if (investPending) nextText = `투자금 납입 진행 중 · 잔액 ${fmt(getInvestRemain())}`;
+  else nextText = '전 항목 완료 ✓';
+  document.getElementById('progressNext').textContent = nextText;
+}
+
+function renderThisMonthBanner() {
+  const el=document.getElementById('thismonthBanner');
+  const items=S.debts.filter(d=>d.thisMonth&&getPaid(d.id)<d.principal);
+  if(!items.length){el.innerHTML='';}
+  else {
+    const names=items.map(d=>d.name).join(', ');
+    el.innerHTML=`<div class="thismonth-banner">
+      <div class="thismonth-dot"></div>
+      <div>
+        <div class="thismonth-text">이번 달 상환 예정</div>
+        <div class="thismonth-sub">${names}</div>
+      </div>
+    </div>`;
+  }
+
+  // 다음 상환 예정 배너 (미완료 항목 중 첫 번째 — thisMonth 제외)
+  const nb=document.getElementById('nextnowBanner');
+  const next=S.debts.find(d=>!d.thisMonth&&getPaid(d.id)<d.principal);
+  if(!next){nb.innerHTML='';return;}
+  nb.innerHTML=`<div class="nextnow-banner">
+    <div class="nextnow-icon">📌</div>
+    <div>
+      <div class="nextnow-text">다음 상환 예정</div>
+      <div class="nextnow-sub">${next.name} &nbsp;·&nbsp; ${next.schedule} &nbsp;·&nbsp; 잔액 ${fmt(Math.max(0,next.principal-getPaid(next.id)))}</div>
+    </div>
+  </div>`;
+}
+
+function renderSidePanel() {
+  const el=document.getElementById('sidePanel');
+  if(!el) return;
+  const generalPaid = S.repayments.reduce((s,r)=>s+r.amount,0);
+  const total = S.debts.filter(d=>d.type!=='invest').reduce((s,d)=>s+d.principal,0) + INVEST_TOTAL;
+  const paid  = generalPaid + getInvestPaid();
+  const remain= Math.max(0,total-paid);
+  const pct   = total>0?Math.round(paid/total*100):0;
+  const thisMonthItems = S.debts.filter(d=>d.thisMonth && getDebtRemain(d)>0);
+  const nextItems = S.debts.filter(d=>d.type!=='invest' && !d.thisMonth && getDebtRemain(d)>0).slice(0,2);
+  el.innerHTML=`
+    <div class="side-panel-title">상환 현황 요약</div>
+    <div class="side-stat"><div class="side-stat-label">총 채무</div><div class="side-stat-value">${fmt(S.debts.reduce((s,d)=>s+d.principal,0))}</div></div>
+    <div class="side-stat"><div class="side-stat-label">상환 완료</div><div class="side-stat-value green">${fmt(paid)}</div></div>
+    <div class="side-stat"><div class="side-stat-label">잔액</div><div class="side-stat-value red">${fmt(remain)}</div></div>
+    <div class="side-stat"><div class="side-stat-label">진행률</div><div class="side-stat-value accent">${pct}%</div></div>
+    <div class="side-divider"></div>
+    ${thisMonthItems.length?`<div style="font-size:10px;color:var(--thismonth);font-weight:700;letter-spacing:1px;margin-bottom:8px">이번 달 상환</div>${thisMonthItems.map(d=>`<div class="side-next-item" style="border-left-color:var(--thismonth);background:var(--thismonth-bg)"><div class="side-next-name" style="color:var(--thismonth)">${d.name}</div><div class="side-next-amount">${fmt(getDebtRemain(d))} 잔액</div></div>`).join('')}<div class="side-divider"></div>`:''}
+    <div style="font-size:10px;color:var(--nextnow);font-weight:700;letter-spacing:1px;margin-bottom:8px">다음 상환 예정</div>
+    ${nextItems.length ? nextItems.map((d,i)=>`<div class="side-next-item" style="${i===0?'border-left-color:var(--nextnow);background:var(--nextnow-bg)':''}"><div class="side-next-label" style="${i===0?'color:var(--nextnow)':''}">${d.schedule}</div><div class="side-next-name" style="${i===0?'color:var(--nextnow)':''}">${d.name}</div><div class="side-next-amount">${fmt(getDebtRemain(d))} 잔액</div></div>`).join('') : `<div style="font-size:12px;color:var(--text-muted);padding:8px 0">일반 채무 완료 · 투자금 납입 진행 중</div>`}
+    <div class="side-divider"></div>
+    <div style="font-size:10px;color:var(--gold);font-weight:700;letter-spacing:1px;margin-bottom:8px">투자금 납입 현황</div>
+    <div class="side-next-item" style="border-left-color:var(--gold);background:var(--gold-bg)">
+      <div class="side-next-label" style="color:var(--gold)">2027.01 ~ 2036.12 · 월 44만</div>
+      <div class="side-next-name" style="color:var(--gold)">납입 ${S.investPayments.length}회 완료</div>
+      <div class="side-next-amount">${fmt(getInvestRemain())} 잔액</div>
+    </div>
+  `;
+}
+
+function renderDebtList() {
+  document.getElementById('addDebtBtn').style.display=S.editMode?'block':'none';
+  const el=document.getElementById('debtList');
+  if(!S.debts.length){el.innerHTML='<div class="empty-state">채무 항목이 없습니다.</div>';return;}
+
+  // 다음 예정 항목: 일반 미완료 중 첫 번째
+  const nextDebt = S.debts.find(d => d.type!=='invest' && !d.thisMonth && getDebtRemain(d)>0);
+
+  el.innerHTML=S.debts.map(d=>{
+    const remain = getDebtRemain(d);
+    const totalForPct = d.type==='invest' ? Math.round(INVEST_TOTAL * (d.principal/getInvestPrincipal())) : d.principal;
+    const paid = totalForPct - remain;
+    const pct = totalForPct>0 ? Math.min(100, Math.round(paid/totalForPct*100)) : 0;
+    const isDone = remain===0;
+    const isThisMonth = d.thisMonth && !isDone;
+    const isNext = !isDone && !isThisMonth && d.type!=='invest' && nextDebt && d.id===nextDebt.id;
+    const badgeTypeClass = isDone?'done':d.type==='invest'?'invest':'loan';
+    const badgeTypeText  = isDone?'완료 ✓':d.type==='invest'?'투자 · 균등상환':d.type==='deposit'?'보증금':'일반 대여';
+    const tagClass = isDone?'done':isThisMonth?'thismonth':isNext?'nextnow':'';
+    const paidDisplay = d.type==='invest' ? fmt(getInvestPaid()) : fmt(getPaid(d.id));
+
+    return `<div class="debt-card${S.editMode?' edit-mode':''}${isDone?' is-done':''}${isThisMonth?' is-thismonth':''}${isNext?' is-nextnow':''}">
+      <div class="dc-top">
+        ${S.editMode?`<input class="dc-name-input" value="${d.name}" onchange="setDebt(${d.id},'name',this.value)">`:`<div class="dc-name${isDone?' done':''}">${d.name}</div>`}
+        <div class="dc-badges">
+          ${isThisMonth?`<div class="dc-badge thismonth">이번 달</div>`:''}
+          ${isNext?`<div class="dc-badge nextnow">다음 예정</div>`:''}
+          <div class="dc-badge ${badgeTypeClass}">${badgeTypeText}</div>
+        </div>
+      </div>
+      <div class="dc-amounts">
+        <div class="dc-amount-cell">
+          <div class="dc-amount-label">${d.type==='invest'?'균등상환 총액':'원금'}</div>
+          ${S.editMode&&d.type!=='invest'?`<input class="dc-amount-input" type="number" value="${d.principal}" onchange="setDebt(${d.id},'principal',+this.value)">`:`<div class="dc-amount-value">${d.type==='invest'?fmt(Math.round(INVEST_TOTAL*(d.principal/getInvestPrincipal()))):fmt(d.principal)}</div>`}
+        </div>
+        <div class="dc-amount-cell">
+          <div class="dc-amount-label">납입</div>
+          <div class="dc-amount-value paid">${paidDisplay}</div>
+        </div>
+        <div class="dc-amount-cell">
+          <div class="dc-amount-label">잔액</div>
+          <div class="dc-amount-value remain">${fmt(remain)}</div>
+        </div>
+      </div>
+      <div class="dc-bar-bg"><div class="dc-bar-fill${isDone?' done-fill':''}" style="width:${pct}%"></div></div>
+      <div class="dc-footer">
+        ${S.editMode?`<input class="dc-date-input" type="date" value="${d.date}" onchange="setDebt(${d.id},'date',this.value)">`:`<div class="dc-date">${d.date?fmtDate(d.date)+' 발생':'발생일 미기재'}</div>`}
+        ${S.editMode
+          ?`<div style="display:flex;gap:6px;flex:1;justify-content:flex-end"><input class="dc-schedule-input" value="${d.schedule}" onchange="setDebt(${d.id},'schedule',this.value)" placeholder="일정 메모"><label style="font-size:11px;color:var(--thismonth);display:flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer"><input type="checkbox" ${d.thisMonth?'checked':''} onchange="setDebt(${d.id},'thisMonth',this.checked)"> 이번달</label></div>`
+          :`<div class="dc-schedule-tag ${tagClass}">${d.schedule}</div>`}
+      </div>
+      ${(d.note||S.editMode)?`<div class="dc-note">${S.editMode?`<textarea class="dc-note-input" rows="2" onchange="setDebt(${d.id},'note',this.value)" placeholder="비고">${d.note}</textarea>`:d.note}</div>`:''}
+      ${d.type==='invest'&&!isDone?`<div style="margin-top:10px"><button class="btn-full btn-primary" style="font-size:12px;padding:9px;border-radius:8px" onclick="openInvestPayModal('monthly')">💳 월 납입 등록</button></div>`:''}
+      <div class="dc-edit-actions${S.editMode?' visible':''}">
+        <button class="btn-sm btn-delete" onclick="deleteDebt(${d.id})">이 항목 삭제</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderRepayList() {
+  const el = document.getElementById('repayList');
+
+  // 일반 상환 + 투자금 납입을 통합하여 날짜순 표시
+  const allItems = [
+    ...S.repayments.map(r => ({
+      id: r.id, date: r.date, amount: r.amount,
+      desc: r.desc||'상환',
+      label: (S.debts.find(x=>x.id===r.debtId)||{name:'삭제된 항목'}).name,
+      type: 'repay'
+    })),
+    ...S.investPayments.map(p => ({
+      id: p.id, date: p.date, amount: p.amount,
+      desc: p.desc||(p.type==='early'?'조기 상환':'월 균등 납입'),
+      label: '투자금 (1·2차 통합)',
+      type: 'invest',
+      isEarly: p.type==='early'
+    }))
+  ].sort((a,b) => b.date.localeCompare(a.date));
+
+  if (!allItems.length) {
+    el.innerHTML = '<div class="empty-state">등록된 상환 내역이 없습니다.<br>위 버튼 또는 투자금 탭에서 추가해 주세요.</div>';
+    return;
+  }
+
+  el.innerHTML = allItems.map(item => `
+    <div class="repay-item${S.editMode?' edit-active':''}">
+      <div class="repay-info">
+        <div class="repay-target" style="${item.type==='invest'?'color:var(--gold);font-weight:600':''}">${item.label}${item.isEarly?' <span style="color:var(--red);font-size:10px">⚡조기</span>':''}</div>
+        <div class="repay-desc">${item.desc}</div>
+        <div class="repay-date">${fmtDateKo(item.date)}</div>
+      </div>
+      <div class="repay-right">
+        <div class="repay-amount" style="${item.type==='invest'?'color:var(--gold)':''}">${fmtFull(item.amount)}</div>
+        <button class="repay-del" onclick="${item.type==='invest'?'deleteInvestPayment':'deleteRepayment'}(${item.id})">삭제</button>
+      </div>
+    </div>`).join('');
+}
+
+function renderInvestTab() {
+  const ip = getInvestPrincipal();
+  const ipaid = getInvestPaid();
+  const irem  = Math.max(0, INVEST_TOTAL - ipaid);
+  const count = S.investPayments.length;
+
+  document.getElementById('investPrincipal').textContent = fmt(ip);
+  document.getElementById('investPaid').textContent = fmt(ipaid);
+  document.getElementById('investRemain').textContent = fmt(irem);
+  document.getElementById('investCount').textContent = count + '회';
+
+  // ── 납입 내역 ──────────────────────────────────
+  const listEl = document.getElementById('investPayList');
+  if (!S.investPayments.length) {
+    listEl.innerHTML = '<div class="empty-state">납입 내역이 없습니다.<br>2027년 1월부터 월 440,000원 납입 예정입니다.</div>';
+  } else {
+    const sorted = [...S.investPayments].sort((a,b) => b.date.localeCompare(a.date));
+    listEl.innerHTML = sorted.map(p => {
+      const isEarly = p.type === 'early';
+      const bd = p.breakdown || [];
+      const d1 = bd.find(x => x.debtId === 4);
+      const d2 = bd.find(x => x.debtId === 5);
+      return `<div class="invest-pay-item${isEarly?' early':''}${S.editMode?' edit-active':''}">
+        <div class="invest-pay-top">
+          <div>
+            <div class="invest-pay-badge ${isEarly?'early':'monthly'}">${isEarly?'⚡ 조기 상환':'월 균등 납입'}</div>
+            <div class="invest-pay-meta" style="margin-top:5px">${fmtDateKo(p.date)}${p.desc?' · '+p.desc:''}</div>
+          </div>
+          <div style="text-align:right">
+            <div class="invest-pay-amount">-${fmtFull(p.amount)}</div>
+            <button class="invest-pay-del" onclick="deleteInvestPayment(${p.id})">삭제</button>
+          </div>
+        </div>
+        ${bd.length ? `<div class="invest-pay-breakdown">
+          ${d1?`<div class="invest-pay-chip">1차 비장탄 ${fmtFull(d1.amount)}</div>`:''}
+          ${d2?`<div class="invest-pay-chip">2차 맹그로브 ${fmtFull(d2.amount)}</div>`:''}
+        </div>`:''}
+      </div>`;
+    }).join('');
+  }
+
+  const byYear = {};
+  S.investPayments.forEach(p => {
+    const y = p.date.slice(0,4);
+    byYear[y] = (byYear[y]||0) + p.amount;
+  });
+
+  const curYear = new Date().getFullYear();
+  const curMonth = new Date().getMonth() + 1;
+  let html = '';
+  let cumulativePlan = 0;
+
+  for (let y = 2027; y <= 2036; y++) {
+    const isCur = y === curYear;
+    cumulativePlan += INVEST_ANNUAL;
+    const planRem = Math.max(0, INVEST_TOTAL - cumulativePlan);
+    const yearActual = byYear[String(y)] || 0;
+    const totalActualSoFar = S.investPayments.filter(p => +p.date.slice(0,4) <= y).reduce((s,p)=>s+p.amount,0);
+
+    html += `<div class="year-plan-row${isCur?' current':''}" style="cursor:pointer" onclick="toggleMonthRows(${y})">
+      <div class="yr-label">▸ ${y}</div>
+      <div class="yr-plan">${fmt(INVEST_ANNUAL)}</div>
+      <div class="yr-actual${yearActual===0?' zero':''}">${yearActual>0?fmt(yearActual):'—'}</div>
+      <div class="yr-remain${planRem===0?' done':''}">${planRem===0?'완료 ✓':fmt(planRem)}</div>
+    </div>`;
+
+    html += `<div id="month-rows-${y}" style="display:none">`;
+    for (let m = 1; m <= 12; m++) {
+      const mk = `${y}-${String(m).padStart(2,'0')}`;
+      const monthActual = S.investPayments.filter(p=>p.date.slice(0,7)===mk).reduce((s,p)=>s+p.amount,0);
+      const isCurMon = isCur && m === curMonth;
+      const isEarlyMonth = S.investPayments.some(p=>p.date.slice(0,7)===mk&&p.type==='early');
+      html += `<div class="year-plan-row" style="background:${isCurMon?'var(--gold-bg)':'var(--surface2)'};padding-left:24px;font-size:11px">
+        <div class="yr-label" style="font-weight:500;color:var(--text-mid)">${m}월</div>
+        <div style="color:var(--text-mid)">${fmtFull(INVEST_MONTHLY)}</div>
+        <div class="${monthActual>0?'yr-actual':'yr-actual zero'}">${monthActual>0?fmtFull(monthActual):'—'}</div>
+        <div style="font-size:10px;color:${monthActual>=INVEST_MONTHLY?'var(--green)':monthActual>0?'var(--gold)':'var(--text-muted)'}">
+          ${monthActual>=INVEST_MONTHLY?'✓ 완료':monthActual>0?(isEarlyMonth?'⚡ 조기':'일부'):''}
+        </div>
+      </div>`;
+    }
+    html += `</div>`;
+    if (totalActualSoFar >= INVEST_TOTAL) break;
+  }
+
+  document.getElementById('yearPlanRows').innerHTML = html;
+  document.getElementById('investTotalNote').innerHTML =
+    `* <strong>균등 상환:</strong> 원금 4,800만 + 이율 10%(480만) = 합계 <strong style="color:var(--gold)">5,280만원</strong><br>
+     * 월 균등 납입액: <strong>440,000원 / 월</strong> (2027.01 ~ 2036.12 · 120회)<br>
+     * 연간 합계: 5,280,000원 &nbsp;|&nbsp; 연도 클릭 → 월별 상세<br>
+     * 조기 상환 등록 시 1차·2차 금액을 개별 입력할 수 있습니다`;
+}
+
+// ── 투자금 납입 모달 ──────────────────────────────
+let _investPayType = 'monthly';
+
+function openInvestPayModal(type) {
+  _investPayType = type;
+  const isEarly = type === 'early';
+  document.getElementById('investPayModalTitle').textContent = isEarly ? '⚡ 조기 상환 등록' : '월 납입 등록';
+  document.getElementById('investPayTypeDesc').innerHTML = isEarly
+    ? `조기 상환 시 <strong>1차·2차 금액을 개별로 입력</strong>해 주세요.<br>총 납입액이 자동으로 합산됩니다.`
+    : `월 균등 납입 <strong>440,000원</strong>을 등록합니다.<br>1차·2차 각 220,000원씩 균등 분배로 기록됩니다.`;
+  document.getElementById('investPayAmount').value = isEarly ? '' : '440000';
+  document.getElementById('investPayAmount').readOnly = !isEarly;
+  document.getElementById('investPayAmount').style.opacity = isEarly ? '1' : '0.6';
+  document.getElementById('investPayBreakdown').style.display = isEarly ? 'block' : 'none';
+  document.getElementById('investPay1st').value = '';
+  document.getElementById('investPay2nd').value = '';
+  document.getElementById('investPayDesc').value = '';
+  document.getElementById('investPayDate').value = today();
+  document.getElementById('investPaySyncNote').textContent = '';
+  openModal('investPayModal');
+}
+
+function syncInvestTotal() {
+  const v1 = +document.getElementById('investPay1st').value || 0;
+  const v2 = +document.getElementById('investPay2nd').value || 0;
+  const total = v1 + v2;
+  document.getElementById('investPayAmount').value = total || '';
+  document.getElementById('investPaySyncNote').textContent = total > 0 ? `합계: ${fmtFull(total)}` : '';
+}
+
+function addInvestPayment() {
+  const date   = document.getElementById('investPayDate').value;
+  const amount = +document.getElementById('investPayAmount').value;
+  const desc   = document.getElementById('investPayDesc').value.trim();
+  const isEarly = _investPayType === 'early';
+
+  if (!date || !amount) { showToast('날짜와 금액을 입력하세요'); return; }
+
+  let breakdown = [];
+  if (isEarly) {
+    const v1 = +document.getElementById('investPay1st').value || 0;
+    const v2 = +document.getElementById('investPay2nd').value || 0;
+    if (v1 + v2 !== amount) { showToast('1차·2차 합계가 총 금액과 맞지 않습니다'); return; }
+    if (v1 > 0) breakdown.push({ debtId: 4, amount: v1 });
+    if (v2 > 0) breakdown.push({ debtId: 5, amount: v2 });
+  } else {
+    // 균등 분배
+    breakdown = [
+      { debtId: 4, amount: Math.floor(amount / 2) },
+      { debtId: 5, amount: amount - Math.floor(amount / 2) },
+    ];
+  }
+
+  // 중복 월 체크 (월 납입만)
+  if (!isEarly) {
+    const ym = date.slice(0,7);
+    const dup = S.investPayments.find(p => p.type==='monthly' && p.date.slice(0,7)===ym);
+    if (dup) { if (!confirm(`${ym}에 이미 납입 내역이 있습니다. 추가 등록하시겠습니까?`)) return; }
+  }
+
+  S.investPayments.push({ id: S.nextId++, date, amount, desc, type: _investPayType, breakdown });
+  closeModal('investPayModal');
+  renderInvestTab();
+  renderSummary();
+  save();
+  showToast(isEarly ? '조기 상환 등록됨' : '월 납입 등록됨');
+}
+
+function deleteInvestPayment(id) {
+  if (!confirm('이 납입 내역을 삭제하시겠습니까?')) return;
+  S.investPayments = S.investPayments.filter(p => p.id !== id);
+  renderInvestTab();
+  renderSummary();
+  renderScheduleBar();
+  save();
+  showToast('삭제됨');
+}
+
+function getInvestPaidUpTo(year, month) {
+  return S.investPayments.filter(p => {
+    const [ry,rm] = p.date.split('-').map(Number);
+    return ry < year || (ry === year && rm <= month);
+  }).reduce((s,p) => s + p.amount, 0);
+}
+
+function toggleMonthRows(yr) {
+  const el = document.getElementById('month-rows-'+yr);
+  if (!el) return;
+  const open = el.style.display === 'none';
+  el.style.display = open ? 'block' : 'none';
+  document.querySelectorAll('.year-plan-row').forEach(r => {
+    const lbl = r.querySelector('.yr-label');
+    if (lbl && lbl.textContent.includes(String(yr)) && !lbl.textContent.includes('월')) {
+      lbl.textContent = (open ? '▾ ' : '▸ ') + yr;
+    }
+  });
+}
+
+function renderTimeline() {
+  const events=[
+    {date:'2026년 5월 15일',title:'기타 450B 상환',amount:'4,500,000원',dot:'near',debtId:1},
+    {date:'2026년 8월 10일',title:'공장 철수 · 보증금 반환 → 대여금 우선 상환',amount:'59,000,000원 (보증금 전액)',dot:'mid',debtId:null},
+    {date:'2026년 중',title:'추가 조달 2,000만 확보 → 현금 대여 상환 완료',amount:'40,000,000원 (보증금 여유분 + 조달)',dot:'mid',debtId:null},
+    {date:'2027년 1월 ~',title:'투자금 1·2차 10년 균등 분할 상환 시작',amount:'월 440,000원 균등 납입 · 총 5,280만원 (원금 4,800만 + 이율 10%) · 120회',dot:'long',debtId:null},
+  ];
+  document.getElementById('timelineWrap').innerHTML=events.map(e=>{
+    let sc='pending',st='예정';
+    if(e.debtId){const p=getPaid(e.debtId),d=S.debts.find(x=>x.id===e.debtId);if(d&&p>=d.principal){sc='done';st='완료';}else{sc='upcoming';st='예정';}}
+    return `<div class="tl-row">
+      <div class="tl-dot ${e.dot}"></div>
+      <div class="tl-info">
+        <div class="tl-date">${e.date}</div>
+        <div class="tl-title">${e.title}</div>
+        <div class="tl-amount">${e.amount}</div>
+      </div>
+      <div class="tl-status ${sc}">${st}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderMemos() {
+  ['shared','private'].forEach(type=>{
+    const list=S.memos.filter(m=>m.type===type);
+    const elId=type==='shared'?'sharedMemoList':'privateMemoList';
+    document.getElementById(elId).innerHTML=!list.length?'<div class="empty-state">메모가 없습니다.</div>'
+      :list.map(m=>`<div class="memo-card">
+        <div class="memo-top">
+          <div class="memo-badge ${m.type}">${m.type==='shared'?'공동 확인':'내부 메모'}</div>
+          <div class="memo-date">${fmtDate(m.date)}</div>
+        </div>
+        <div class="memo-text">${m.text.replace(/\n/g,'<br>')}</div>
+        <div class="memo-actions visible">
+          <button class="btn-sm btn-delete" onclick="deleteMemo(${m.id})">삭제</button>
+        </div>
+      </div>`).join('');
+  });
+}
+
+// ── 탭 ───────────────────────────────────────────
+function switchTab(name) {
+  const names=['overview','repay','invest','timeline','memo'];
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',names[i]===name));
+  document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+}
+
+// ── 수정 모드 ─────────────────────────────────────
+function toggleEditMode() {
+  S.editMode=!S.editMode;
+  const btn=document.getElementById('editToggleBtn');
+  btn.textContent=S.editMode?'저장 완료':'수정 모드';
+  btn.classList.toggle('active',S.editMode);
+  render();
+  if(!S.editMode){save();showToast('변경사항이 저장되었습니다');}
+  else showToast('수정 모드 — 항목을 직접 편집하세요');
+}
+
+// ── 채무 CRUD ─────────────────────────────────────
+function setDebt(id,field,value){const d=S.debts.find(x=>x.id===id);if(d){d[field]=value;renderSummary();renderThisMonthBanner();renderSidePanel();}}
+function deleteDebt(id){if(!confirm('이 항목을 삭제하시겠습니까?'))return;S.debts=S.debts.filter(d=>d.id!==id);S.repayments=S.repayments.filter(r=>r.debtId!==id);render();save();showToast('항목 삭제됨');}
+function addDebt(){
+  const name=document.getElementById('newDebtName').value.trim(),amount=+document.getElementById('newDebtAmount').value;
+  if(!name||!amount){showToast('항목명과 금액을 입력하세요');return;}
+  S.debts.push({id:S.nextId++,name,type:document.getElementById('newDebtType').value,principal:amount,date:document.getElementById('newDebtDate').value,schedule:document.getElementById('newDebtSchedule').value||'미정',scheduleColor:'',thisMonth:document.getElementById('newDebtThisMonth').value==='thismonth',note:document.getElementById('newDebtNote').value});
+  closeModal('addDebtModal');
+  ['newDebtName','newDebtAmount','newDebtDate','newDebtSchedule','newDebtNote'].forEach(id=>document.getElementById(id).value='');
+  render();save();showToast('항목 추가됨');
+}
+
+// ── 상환 내역 ─────────────────────────────────────
+function toggleForm(formId,btnId,defaultText){
+  const f=document.getElementById(formId),isOpen=f.classList.toggle('visible');
+  document.getElementById(btnId).textContent=isOpen?'':defaultText;
+  if(isOpen&&formId==='repayForm'){
+    document.getElementById('repayDate').value=today();
+    // 투자금 항목 제외 (투자금은 전용 버튼으로만 등록)
+    const nonInvestDebts = S.debts.filter(d=>d.type!=='invest');
+    document.getElementById('repayTarget').innerHTML=nonInvestDebts.map(d=>`<option value="${d.id}">${d.name}</option>`).join('');
+  }
+  if(isOpen&&formId==='profitForm') document.getElementById('profitDate').value=today();
+}
+function addRepayment(){
+  const debtId=+document.getElementById('repayTarget').value,amount=+document.getElementById('repayAmount').value,date=document.getElementById('repayDate').value,desc=document.getElementById('repayDesc').value.trim();
+  if(!amount||!date){showToast('금액과 날짜를 입력하세요');return;}
+  S.repayments.push({id:S.nextId++,debtId,amount,date,desc});
+  toggleForm('repayForm','openRepayFormBtn','+ 상환 내역 추가');
+  document.getElementById('repayAmount').value='';document.getElementById('repayDesc').value='';
+  render();save();showToast('상환 내역 등록됨');
+}
+function deleteRepayment(id){if(!confirm('삭제하시겠습니까?'))return;S.repayments=S.repayments.filter(r=>r.id!==id);renderScheduleBar();render();save();showToast('삭제됨');}
+
+// ── 수익금 ────────────────────────────────────────
+function addProfitPayment(){
+  const amount=+document.getElementById('profitAmount').value,date=document.getElementById('profitDate').value,desc=document.getElementById('profitDesc').value.trim();
+  if(!amount||!date){showToast('금액과 날짜를 입력하세요');return;}
+  S.profitPayments.push({id:S.nextId++,amount,date,desc});
+  toggleForm('profitForm','openProfitFormBtn','+ 수익금 지급 추가');
+  document.getElementById('profitAmount').value='';document.getElementById('profitDesc').value='';
+  render();save();showToast('수익금 지급 내역 등록됨');
+}
+function deleteProfitPayment(id){if(!confirm('삭제하시겠습니까?'))return;S.profitPayments=S.profitPayments.filter(p=>p.id!==id);render();save();showToast('삭제됨');}
+
+// ── 메모 ──────────────────────────────────────────
+let _memoType='shared';
+function openAddMemoModal(type){_memoType=type;document.getElementById('addMemoModalTitle').textContent=type==='shared'?'공동 메모 추가':'내부 메모 추가';openModal('addMemoModal');}
+function addMemo(){const text=document.getElementById('newMemoText').value.trim();if(!text){showToast('내용을 입력하세요');return;}S.memos.push({id:S.nextId++,type:_memoType,text,date:today()});closeModal('addMemoModal');document.getElementById('newMemoText').value='';render();save();showToast('메모 저장됨');}
+function deleteMemo(id){if(!confirm('삭제하시겠습니까?'))return;S.memos=S.memos.filter(m=>m.id!==id);render();save();showToast('삭제됨');}
+
+// ── 모달 ──────────────────────────────────────────
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.modal-overlay').forEach(el=>el.addEventListener('click',e=>{if(e.target===el)el.classList.remove('open');}));
+
+// ── 토스트 ────────────────────────────────────────
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);}
+
+// ── 시작 ──────────────────────────────────────────
+checkLock();
+load();
+render();
+</script>
+</body>
+</html>
